@@ -92,6 +92,10 @@ body.typing .term{display:none}
 .lb{position:fixed;inset:0;z-index:12;background:#fff;display:grid;place-items:center;cursor:zoom-out;padding:24px 24px 56px}
 .lb img{max-width:min(100%,1100px);max-height:calc(100vh - 100px);object-fit:contain;min-width:0;min-height:0}
 .lb p{position:absolute;left:24px;bottom:18px;margin:0;font-size:12px;color:var(--muted)}
+.lb .nav{position:absolute;top:50%;transform:translateY(-50%);background:none;border:0;font:inherit;font-size:28px;line-height:1;color:var(--muted);cursor:pointer;padding:16px}
+.lb .nav:hover{color:var(--ink)}
+.lb .prev{left:4px}.lb .next{right:4px}
+.lb .nav[hidden]{display:none}
 .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:110px;z-index:6;background:var(--ink);color:#fff;font-size:13px;padding:9px 14px;max-width:min(520px,90vw);text-align:center}
 @media (prefers-reduced-motion:reduce){.flash .p,.term .l.new{animation:none}}
 </style>
@@ -102,7 +106,7 @@ body.typing .term{display:none}
 <section class="term" id="term" aria-label="Live bids" aria-live="polite"><div class="ls" id="ls"></div></section>
 <div class="door" id="door" hidden></div>
 <div class="toast" id="toast" role="status" hidden></div>
-<div class="lb" id="lb" hidden><img id="lbi" alt=""><p id="lbp"></p></div>
+<div class="lb" id="lb" hidden><button type="button" class="nav prev" id="lbprev" aria-label="previous photo">‹</button><img id="lbi" alt=""><button type="button" class="nav next" id="lbnext" aria-label="next photo">›</button><p id="lbp"></p></div>
 <datalist id="cc"></datalist>
 
 <!-- static copy for Netlify Forms detection; each registration and bid is mirrored here so the artist gets name and contact -->
@@ -238,8 +242,16 @@ function bar(){document.documentElement.lang=L;document.querySelectorAll("[data-
   if(ME&&ME.num)$("forget").onclick=()=>{S.del("bidder");ME=null;looking=false;door();render()}}
 document.querySelectorAll("[data-lang]").forEach(b=>b.onclick=()=>{L=b.dataset.lang;S.set("lang",L);render();term();if(!$("door").hidden)door(true)});
 $("infob").onclick=()=>info();
+let lbLot=null,lbI=0;
+const lbShow=()=>{const l=lbLot,g=(l.gallery&&l.gallery.length)?l.gallery:[l.img];lbI=(lbI+g.length)%g.length;$("lbi").src=g[lbI];$("lbi").alt=txt(l,"part");$("lbp").textContent=`${W().lotL} ${l.no} · ${txt(l,"part")} · ${txt(l,"size")}`+(g.length>1?` · ${lbI+1} / ${g.length}`:"");$("lbprev").hidden=$("lbnext").hidden=g.length<2;$("lb").hidden=false};
+const lbOpen=l=>{lbLot=l;lbI=0;lbShow()};
 $("lb").onclick=()=>{$("lb").hidden=true};
-document.addEventListener("keydown",e=>{if(e.key==="Escape")$("lb").hidden=true});
+$("lbprev").onclick=e=>{e.stopPropagation();lbI--;lbShow()};
+$("lbnext").onclick=e=>{e.stopPropagation();lbI++;lbShow()};
+$("lbi").onclick=e=>{const g=lbLot&&lbLot.gallery;if(g&&g.length>1){e.stopPropagation();lbI++;lbShow()}};
+let lbX=null;$("lb").addEventListener("touchstart",e=>{lbX=e.touches[0].clientX},{passive:true});
+$("lb").addEventListener("touchend",e=>{if(lbX===null)return;const dx=e.changedTouches[0].clientX-lbX;lbX=null;if(Math.abs(dx)>40&&lbLot&&lbLot.gallery&&lbLot.gallery.length>1){e.preventDefault();lbI+=dx<0?1:-1;lbShow()}});
+document.addEventListener("keydown",e=>{if($("lb").hidden)return;if(e.key==="Escape")$("lb").hidden=true;else if(e.key==="ArrowRight"){lbI++;lbShow()}else if(e.key==="ArrowLeft"){lbI--;lbShow()}});
 
 /* ---------- entry ---------- */
 function langSw(){return `<div class="lang"><button type="button" data-l="en" aria-pressed="${L==="en"}">EN</button><button type="button" data-l="de" aria-pressed="${L==="de"}">DE</button></div>`}
@@ -290,7 +302,7 @@ function lotHTML(l){const w=W(),mine=ME&&l.bids[0]&&l.bids[0].num===ME.num,has=l
 function render(){if(!editing)document.body.classList.remove("typing");bar();
   $("grid").innerHTML=LOTS.map(lotHTML).join("");
   document.querySelectorAll("[data-ph]").forEach(p=>p.onclick=()=>{const n=p.dataset.ph;openSet.has(n)?openSet.delete(n):openSet.add(n);render()});
-  document.querySelectorAll("[data-lb]").forEach(b=>b.onclick=()=>{const l=LOTS.find(x=>x.no===b.dataset.lb);$("lbi").src=l.img;$("lbi").alt=txt(l,"part");$("lbp").textContent=`${W().lotL} ${l.no} · ${txt(l,"part")} · ${txt(l,"size")}`;$("lb").hidden=false});
+  document.querySelectorAll("[data-lb]").forEach(b=>b.onclick=()=>{lbOpen(LOTS.find(x=>x.no===b.dataset.lb))});
   document.querySelectorAll(".p[data-no]").forEach(b=>b.onclick=()=>{
     if(!ME||!ME.num){looking=false;S.del("looking");door(true);return}
     editing=b.dataset.no;confirmBig=null;render();focusEdit()});
